@@ -1,0 +1,433 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Inventory Tracking & Alert System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{% static 'inventory/css/styles.css' %}" rel="stylesheet">
+</head>
+<body>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="notification-toast">
+        <span id="toast-message">Notification message here</span>
+    </div>
+
+    <!-- AUTHENTICATION CARD -->
+    <div id="auth-section" class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1 id="auth-title">Sign In</h1>
+                <p id="auth-subtitle">Warehouse Management Portal</p>
+            </div>
+            
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+                <div class="form-group">
+                    <label for="auth-username">Username</label>
+                    <input type="text" id="auth-username" class="form-control" placeholder="Enter username" required>
+                </div>
+                
+                <div class="form-group" id="email-field" style="display: none;">
+                    <label for="auth-email">Email Address</label>
+                    <input type="email" id="auth-email" class="form-control" placeholder="operator@warehouse.com">
+                </div>
+
+                <div class="form-group">
+                    <label for="auth-password">Password</label>
+                    <input type="password" id="auth-password" class="form-control" placeholder="••••••••" required>
+                </div>
+
+                <button type="submit" id="auth-btn" class="btn-submit">Sign In</button>
+            </form>
+            
+            <div class="auth-toggle">
+                <span id="auth-toggle-text">Don't have an account?</span>
+                <a href="#" id="auth-toggle-link" onclick="toggleAuthMode(event)">Register Operator</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="app-section" class="app-container" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <h2>Warehouse System</h2>
+                <span>Operations Room</span>
+            </div>
+            
+            <nav class="nav-menu">
+                <a class="nav-item active" onclick="switchTab('overview')">📊 Overview</a>
+                <a class="nav-item" onclick="switchTab('products')">📦 Products</a>
+                <a class="nav-item" onclick="switchTab('suppliers')">🤝 Suppliers</a>
+                <a class="nav-item" onclick="switchTab('transactions')">📈 Transactions</a>
+                <a class="nav-item" onclick="switchTab('alerts')">🚨 Alerts <span id="alert-indicator" class="badge danger" style="display: none; padding: 2px 5px; font-size: 0.65rem;">0</span></a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-dot"></div>
+                    <span id="user-display">Operator</span>
+                </div>
+                <button class="btn-logout" onclick="logout()">Sign Out</button>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard View -->
+        <main class="main-content">
+            
+            <!-- OVERVIEW PANEL -->
+            <section id="panel-overview" class="tab-panel active">
+                <div class="page-header">
+                    <h1>Operations Overview</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-outline" onclick="loadOverviewData()">Refresh Stats</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span>Total Products</span>
+                        <h3 id="stat-products">0</h3>
+                    </div>
+                    <div class="stat-card">
+                        <span>Items in Stock</span>
+                        <h3 id="stat-quantity">0</h3>
+                    </div>
+                    <div class="stat-card">
+                        <span>Inventory Value</span>
+                        <h3 id="stat-value">$0.00</h3>
+                    </div>
+                    <div class="stat-card alert-card">
+                        <span>Low Stock Alert Items</span>
+                        <h3 id="stat-low-stock">0</h3>
+                    </div>
+                </div>
+
+                <!-- ⚡ AUTOMATED DEMO PIPELINE PANEL -->
+                <div class="demo-section">
+                    <div class="demo-header">
+                        <div>
+                            <h3 style="color:#60a5fa; font-size:1.1rem; font-weight:600;">⚡ Instant Stock Alert Test Simulation</h3>
+                            <p style="color:var(--text-muted); font-size:0.85rem; margin-top:2px;">Runs the complete Stock In (+10) and Stock Out (-8) pipeline automatically to test safety limit threshold breached Celery triggers.</p>
+                        </div>
+                        <button class="btn" style="background:#3b82f6;" onclick="runDemoPipeline()">Run Test Simulation</button>
+                    </div>
+                    <div id="demo-console" class="demo-console">
+                        <div class="console-line info">[System] Console ready. Click "Run Test Simulation" to launch pipeline test.</div>
+                    </div>
+                </div>
+
+                <div class="data-card">
+                    <h3>Recent Low-Stock Warnings</h3>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>SKU</th>
+                                    <th>Current Stock</th>
+                                    <th>Safety Threshold</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="overview-alerts-tbody">
+                                <tr>
+                                    <td colspan="5" style="text-align: center; color: var(--text-muted);">No active low-stock alerts.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PRODUCTS PANEL -->
+            <section id="panel-products" class="tab-panel">
+                <div class="page-header">
+                    <h1>Product Catalog</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-outline" onclick="openModal('modal-product')">+ Add Product</button>
+                        <button class="btn" style="background:#8b5cf6;" onclick="openBarcodeModal()">🔍 Barcode Intake</button>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <input type="text" id="product-search-sku" class="form-control filter-input" placeholder="Search by SKU..." oninput="loadProducts()">
+                    <button class="btn btn-outline" id="btn-filter-low" onclick="toggleLowStockFilter()">Filter: Low Stock</button>
+                </div>
+
+                <div class="data-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product Details</th>
+                                    <th>SKU</th>
+                                    <th>Supplier</th>
+                                    <th>Unit Price</th>
+                                    <th>Safety Threshold</th>
+                                    <th>Quantity</th>
+                                    <th>Stock Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-tbody">
+                                <tr>
+                                    <td colspan="7" style="text-align: center; color: var(--text-muted);">Loading products...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SUPPLIERS PANEL -->
+            <section id="panel-suppliers" class="tab-panel">
+                <div class="page-header">
+                    <h1>Suppliers</h1>
+                    <div class="header-actions">
+                        <button class="btn" onclick="openModal('modal-supplier')">+ Add Supplier</button>
+                    </div>
+                </div>
+
+                <div class="data-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Supplier Name</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                    <th>Address</th>
+                                </tr>
+                            </thead>
+                            <tbody id="suppliers-tbody">
+                                <tr>
+                                    <td colspan="4" style="text-align: center; color: var(--text-muted);">Loading suppliers...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TRANSACTIONS PANEL -->
+            <section id="panel-transactions" class="tab-panel">
+                <div class="page-header">
+                    <h1>Stock Ledger History</h1>
+                </div>
+
+                <div class="data-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Product Name</th>
+                                    <th>SKU</th>
+                                    <th>Action</th>
+                                    <th>Quantity</th>
+                                    <th>Performed By</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactions-tbody">
+                                <tr>
+                                    <td colspan="7" style="text-align: center; color: var(--text-muted);">Loading transaction logs...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ALERTS PANEL -->
+            <section id="panel-alerts" class="tab-panel">
+                <div class="page-header">
+                    <h1>Low-Stock System Alerts</h1>
+                </div>
+
+                <div class="data-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Triggered Time</th>
+                                    <th>Product</th>
+                                    <th>SKU</th>
+                                    <th>Current stock</th>
+                                    <th>Safety Limit</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alerts-tbody">
+                                <tr>
+                                    <td colspan="7" style="text-align: center; color: var(--text-muted);">Loading alert warnings...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: ADD SUPPLIER -->
+    <div id="modal-supplier" class="modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Add New Supplier</h3>
+                <button class="modal-close" onclick="closeModal('modal-supplier')">&times;</button>
+            </div>
+            <form id="form-supplier" onsubmit="handleCreateSupplier(event)">
+                <div class="form-group">
+                    <label for="sup-name">Supplier Name</label>
+                    <input type="text" id="sup-name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="sup-email">Contact Email</label>
+                    <input type="email" id="sup-email" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="sup-phone">Phone Number</label>
+                    <input type="text" id="sup-phone" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="sup-address">Address</label>
+                    <textarea id="sup-address" class="form-control" rows="3"></textarea>
+                </div>
+                <button type="submit" class="btn-submit">Register Supplier</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD PRODUCT -->
+    <div id="modal-product" class="modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Add New Product</h3>
+                <button class="modal-close" onclick="closeModal('modal-product')">&times;</button>
+            </div>
+            <form id="form-product" onsubmit="handleCreateProduct(event)">
+                <div class="form-group">
+                    <label for="prod-name">Product Name</label>
+                    <input type="text" id="prod-name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="prod-sku">SKU Code</label>
+                    <input type="text" id="prod-sku" class="form-control" placeholder="e.g. LAP-100" required>
+                </div>
+                <div class="form-group">
+                    <label for="prod-price">Unit Price ($)</label>
+                    <input type="number" id="prod-price" step="0.01" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="prod-min">Safety Stock Limit</label>
+                    <input type="number" id="prod-min" class="form-control" default="5" required>
+                </div>
+                <div class="form-group">
+                    <label for="prod-supplier">Supplier</label>
+                    <select id="prod-supplier" class="form-control" required>
+                        <option value="">Select a supplier...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="prod-desc">Description</label>
+                    <textarea id="prod-desc" class="form-control" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn-submit">Add Product to Catalog</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ADJUST STOCK -->
+    <div id="modal-stock" class="modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="stock-modal-title">Record Stock Movement</h3>
+                <button class="modal-close" onclick="closeModal('modal-stock')">&times;</button>
+            </div>
+            <form id="form-stock" onsubmit="handleStockAdjustment(event)">
+                <input type="hidden" id="stock-product-id">
+                
+                <div class="form-group">
+                    <label for="stock-type">Movement Type</label>
+                    <select id="stock-type" class="form-control" required>
+                        <option value="IN">Stock In (Receipt/Purchase)</option>
+                        <option value="OUT">Stock Out (Shipment/Sales)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="stock-qty">Quantity</label>
+                    <input type="number" id="stock-qty" class="form-control" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label for="stock-notes">Ledger Notes</label>
+                    <input type="text" id="stock-notes" class="form-control" placeholder="e.g. Shipped to client X">
+                </div>
+                <button type="submit" class="btn-submit">Execute Stock Update</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: BARCODE SCANNER INTAKE -->
+    <div id="modal-barcode" class="modal">
+        <div class="modal-card" style="max-width: 550px;">
+            <div class="modal-header">
+                <h3>🔍 Barcode Scanner / SKU Intake</h3>
+                <button class="modal-close" onclick="closeModal('modal-barcode')">&times;</button>
+            </div>
+            <div style="margin-bottom: 20px; background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.15); border-radius: 8px; padding: 12px; font-size: 0.85rem; color: var(--text-muted);">
+                Scan a barcode using a keyboard-wedge USB scanner, or type the SKU code and press <strong>Enter</strong>.
+            </div>
+            
+            <div class="form-group">
+                <label for="barcode-input">Scan Barcode / SKU</label>
+                <input type="text" id="barcode-input" class="form-control" placeholder="Focus here & scan/type..." onkeypress="handleBarcodeKeypress(event)">
+            </div>
+
+            <!-- Auto-Intake Toggle -->
+            <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px 15px; margin-bottom: 20px;">
+                <div>
+                    <strong style="font-size: 0.9rem; color: #fff;">⚡ High-Speed Auto-Intake Mode</strong>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">Automatically adds 1 unit (Stock In) upon successful scan.</p>
+                </div>
+                <label class="switch-container">
+                    <input type="checkbox" id="barcode-auto-intake" checked>
+                    <span class="slider-round"></span>
+                </label>
+            </div>
+
+            <!-- Scan Result Display -->
+            <div id="barcode-result" style="display: none; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 8px; padding: 16px; margin-bottom: 20px; animation: fadeIn 0.2s;">
+                <h4 id="barcode-prod-name" style="font-size: 0.95rem; color: #fff; margin-bottom: 5px;">Product Name</h4>
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">
+                    <span>SKU: <strong id="barcode-prod-sku" style="font-family: monospace; color: #fff;"></strong></span>
+                    <span>Current Stock: <strong id="barcode-prod-qty" style="color: var(--primary);"></strong></span>
+                </div>
+
+                <!-- Manual Mode Fields (if auto-intake is off) -->
+                <div id="barcode-manual-actions" style="display: flex; gap: 10px; align-items: flex-end;">
+                    <div style="flex-grow: 1;">
+                        <label for="barcode-qty" style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:5px; text-transform:uppercase;">Quantity</label>
+                        <input type="number" id="barcode-qty" class="form-control" value="1" min="1">
+                    </div>
+                    <div style="flex-grow: 1;">
+                        <label for="barcode-type" style="display:block; font-size:0.75rem; color:var(--text-muted); margin-bottom:5px; text-transform:uppercase;">Action</label>
+                        <select id="barcode-type" class="form-control">
+                            <option value="IN">Stock In (+)</option>
+                            <option value="OUT">Stock Out (-)</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn" onclick="executeBarcodeTransaction()">Submit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CORE JAVASCRIPT LOGIC -->
+    <script src="{% static 'inventory/js/app.js' %}"></script>
+</body>
+</html>
